@@ -12,7 +12,7 @@ Import bank CSV statements and exported SMS alerts into a local SQLite database 
 - Monthly terminal summary table (`summary`) and self-contained offline HTML report (`report`).
 - Zero third-party runtime dependencies (Python 3.11+ stdlib + `sqlite3`).
 
-![demo](docs/demo.gif) <!-- TODO: add screenshot/GIF -->
+![expense-tracker demo](docs/demo.svg)
 
 ## Install
 
