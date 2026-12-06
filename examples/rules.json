@@ -1,0 +1,8 @@
+{
+  "Food & Dining": ["swiggy", "zomato", "cafe", "bakery"],
+  "Groceries": ["bigbasket", "blinkit", "dmart"],
+  "Transport": ["uber", "ola", "metro"],
+  "Utilities": ["bescom", "electricity", "jio"],
+  "Shopping": ["amazon", "flipkart"],
+  "Income": ["salary", "cashback", "refund"]
+}
