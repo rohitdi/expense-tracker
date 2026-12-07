@@ -29,6 +29,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_sms.add_argument("sms_file")
     p_sms.add_argument("--rules", help="Optional custom rules.json path.")
 
+    p_recat = sub.add_parser("recategorize", help="Re-apply rules to all saved transactions.")
+    p_recat.add_argument("--rules", help="Optional custom rules.json path; defaults to built-in rules.")
+
     p_sum = sub.add_parser("summary", help="Print monthly summary table in terminal.")
     p_sum.add_argument("--month", required=True, help="Target month (YYYY-MM).")
 
@@ -44,6 +47,16 @@ def main(argv: list[str] | None = None) -> int:
     store = ExpenseStore(Path(args.db))
 
     try:
+        if args.command == "recategorize":
+            try:
+                rules = load_rules(Path(args.rules) if args.rules else None)
+            except (FileNotFoundError, ValueError) as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 2
+            changed = store.recategorize(rules)
+            print(f"Updated {changed} transaction(s).")
+            return 0
+
         if args.command in ("import-csv", "import-sms"):
             try:
                 rules = load_rules(Path(args.rules) if args.rules else None)

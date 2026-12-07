@@ -4,6 +4,7 @@ from pathlib import Path
 import sqlite3
 
 from .importers import Transaction
+from .rules import categorize
 
 
 class ExpenseStore:
@@ -53,6 +54,20 @@ class ExpenseStore:
                 skipped += 1
         self.conn.commit()
         return inserted, skipped
+
+    def recategorize(self, rules: dict[str, list[str]]) -> int:
+        """Re-apply categorization rules to saved rows, returning the changed count."""
+        rows = self.conn.execute(
+            "SELECT id, description, tx_type, category FROM transactions"
+        ).fetchall()
+        updates = []
+        for row in rows:
+            category = categorize(row["description"], row["tx_type"], rules)
+            if category != row["category"]:
+                updates.append((category, row["id"]))
+        with self.conn:
+            self.conn.executemany("UPDATE transactions SET category = ? WHERE id = ?", updates)
+        return len(updates)
 
     def monthly_summary(self, month: str) -> dict:
         """Compute income, expense, net, category totals, and rows for YYYY-MM."""

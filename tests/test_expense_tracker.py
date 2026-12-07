@@ -98,3 +98,67 @@ def test_cli_end_to_end_with_examples(tmp_path: Path, capsys):
     assert main(["--db", str(db), "report", "--month", "2026-11", "--output", str(html_file)]) == 0
     assert html_file.is_file()
     assert "Expense Report: 2026-11" in html_file.read_text(encoding="utf-8")
+
+
+def test_recategorize_existing_rows_without_reimport(tmp_path: Path, capsys):
+    import json
+    import sqlite3
+
+    db = tmp_path / "saved.sqlite"
+    csv_path = tmp_path / "statement.csv"
+    csv_path.write_text(
+        "date,description,amount\n"
+        "2026-10-01,City Vet Clinic,-120\n"
+        "2026-11-02,Monthly Salary,1000\n"
+        "2026-11-03,Unknown Shop,-10\n"
+    )
+    assert main(["--db", str(db), "import-csv", str(csv_path)]) == 0
+    with sqlite3.connect(db) as conn:
+        before = conn.execute("SELECT * FROM transactions ORDER BY id").fetchall()
+    rules = tmp_path / "rules.json"
+    rules.write_text(json.dumps({"Pets": ["VET"], "Pay": ["salary"]}))
+
+    capsys.readouterr()
+    assert main(["--db", str(db), "recategorize", "--rules", str(rules)]) == 0
+    assert "Updated 2 transaction(s)." in capsys.readouterr().out
+    with sqlite3.connect(db) as conn:
+        after = conn.execute("SELECT * FROM transactions ORDER BY id").fetchall()
+    assert [row[6] for row in after] == ["Pets", "Pay", "Other"]
+    assert [row[:6] + row[7:] for row in after] == [row[:6] + row[7:] for row in before]
+    assert main(["--db", str(db), "recategorize", "--rules", str(rules)]) == 0
+    assert "Updated 0 transaction(s)." in capsys.readouterr().out
+    assert main(["--db", str(db), "summary", "--month", "2026-10"]) == 0
+    assert "Pets" in capsys.readouterr().out
+    assert main(["--db", str(db), "import-csv", str(csv_path)]) == 0
+    assert "skipped 3 duplicate(s)" in capsys.readouterr().out
+
+    # Omitting --rules re-applies the same defaults as import.
+    assert main(["--db", str(db), "recategorize"]) == 0
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT category FROM transactions ORDER BY id").fetchall() == [
+            ("Other",), ("Income",), ("Other",)
+        ]
+
+
+def test_recategorize_empty_database(tmp_path: Path, capsys):
+    assert main(["--db", str(tmp_path / "empty.sqlite"), "recategorize"]) == 0
+    assert "Updated 0 transaction(s)." in capsys.readouterr().out
+
+
+def test_recategorize_invalid_rules_leave_categories_unchanged(tmp_path: Path, capsys):
+    import sqlite3
+
+    db = tmp_path / "saved.sqlite"
+    csv_path = tmp_path / "statement.csv"
+    csv_path.write_text("date,description,amount\n2026-11-02,Salary,1000\n")
+    assert main(["--db", str(db), "import-csv", str(csv_path)]) == 0
+    rules = tmp_path / "rules.json"
+    for content in ['{', '[]', '{"Bad": "not a list"}', None]:
+        if content is not None:
+            rules.write_text(content)
+        elif rules.exists():
+            rules.unlink()
+        assert main(["--db", str(db), "recategorize", "--rules", str(rules)]) == 2
+        assert "Error:" in capsys.readouterr().err
+        with sqlite3.connect(db) as conn:
+            assert conn.execute("SELECT category FROM transactions").fetchall() == [("Income",)]
