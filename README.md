@@ -54,6 +54,14 @@ Transport                  940.00   15.2%
 Food & Dining              485.50    7.9%
 ```
 
+After editing your categorization rules, apply them to all transactions already in the database:
+
+```bash
+expense-tracker --db expenses.sqlite recategorize --rules examples/rules.json
+```
+
+This updates categories without re-importing transactions or changing their amounts. Omit `--rules` to restore the built-in rules. The command reports how many categories changed.
+
 ## Running tests
 
 ```bash
